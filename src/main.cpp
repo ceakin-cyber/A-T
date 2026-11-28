@@ -311,7 +311,7 @@ int main(int /*argc*/, char** argv) {
         }
         ui::DrawCrtTuningPanel(crtSettings, tuningOpen, headerHeight);
         ui::DrawPassPanel(selectedSatellite, selected.nextPass, config.observer, now, headerHeight);
-        ui::DrawGroundTrackPanel(&selected, config.observer, landMesh, now);
+        ui::DrawGroundTrackPanel(roster, config.observer, landMesh, now);
         ui::DrawStarMapPanel(visibleStars, visibleConstellationLines, showConstellationLines,
                             showStarLabels, starMapTime, now);
         ui::DrawEventLogPanel(selected.eventLog);

@@ -15,8 +15,11 @@ namespace ui {
 // its path over the next orbit or so -- highlighted amber wherever it passes over the observer,
 // with a time mark every half hour.
 //
-// `watched` is null if there is no selected entry; `now` is the real system time this frame.
-void DrawGroundTrackPanel(const app::WatchedSatellite* watched, const core::Geodetic& observer,
+// Every other satellite in `roster` that has a position is marked on the map too, dimmer and
+// without a track. Clicking any of them selects it, the same as picking it in the SATELLITES
+// panel, so the readout, track and every other per-satellite panel follow. `now` is the real
+// system time this frame.
+void DrawGroundTrackPanel(app::SatelliteRoster& roster, const core::Geodetic& observer,
                           const LandMesh& land, net::Clock::time_point now);
 
 } // namespace ui

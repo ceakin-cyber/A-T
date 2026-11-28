@@ -15,6 +15,7 @@
 #include <numbers>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace ui {
 
@@ -36,6 +37,10 @@ constexpr double kTimeMarkMinutes = 30.0;
 // look again (the search is too slow to redo every frame; see app::FindNextVisiblePass).
 constexpr double kSightingSearchDays = 3.0;
 constexpr double kSightingRefreshDays = 10.0 / 1440.0;
+
+// How close (in pixels) a click has to land to a satellite's marker on the map to select it:
+// a little more than the marker itself, so it does not take a pixel-perfect click.
+constexpr float kPickRadius = 10.0F;
 
 // A pass that peaks lower than this is described as just skimming the horizon: trees and
 // buildings usually hide it, so quoting a direction and height would only mislead.
@@ -297,13 +302,32 @@ void DrawReadout(const app::WatchedSatellite& watched, const core::Geodetic& obs
 
 } // namespace
 
-void DrawGroundTrackPanel(const app::WatchedSatellite* watched, const core::Geodetic& observer,
+// A satellite's marker: a dot with its name above it, rather than beside it, where its track
+// runs. The selected satellite's is full size and full brightness; the rest are smaller and
+// dimmer, so it stays clear which one the readout and track belong to. A hovered one gets a ring
+// round it, to show it can be clicked.
+void DrawSatelliteMarker(ImDrawList* drawList, ImVec2 p, const char* name, bool selected,
+                         bool hovered, ImVec2 origin, ImVec2 corner) {
+    const ImVec4 text = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+    const ImU32 color = selected ? ImGui::GetColorU32(text) : WithAlpha(text, 0.55F);
+    drawList->AddCircleFilled(p, selected ? 5.0F : 3.5F, color);
+    if (hovered) {
+        drawList->AddCircle(p, 8.0F, ImGui::GetColorU32(text), 16, 1.5F);
+    }
+    const ImVec2 nameSize = ImGui::CalcTextSize(name);
+    const float nameX =
+        std::clamp(p.x - nameSize.x / 2.0F, origin.x + 2.0F, corner.x - nameSize.x - 2.0F);
+    drawList->AddText({nameX, p.y - 8.0F - nameSize.y}, color, name);
+}
+
+void DrawGroundTrackPanel(app::SatelliteRoster& roster, const core::Geodetic& observer,
                           const LandMesh& land, net::Clock::time_point now) {
     if (!ImGui::Begin("GROUND TRACK")) {
         ImGui::End();
         return;
     }
 
+    const app::WatchedSatellite* watched = roster.Size() > 0 ? &roster.Selected() : nullptr;
     if (watched == nullptr || !watched->satellite) {
         PlaceholderText("NO DATA");
         ImGui::End();
@@ -313,11 +337,12 @@ void DrawGroundTrackPanel(const app::WatchedSatellite* watched, const core::Geod
     DrawReadout(*watched, observer, now);
     ImGui::Spacing();
 
-    // Fit the largest 2:1 (lon:lat) map into what is left, leaving a line for the note under it.
+    // Fit the largest 2:1 (lon:lat) map into what is left, leaving two lines for the notes under
+    // it.
     const ImVec2 avail = ImGui::GetContentRegionAvail();
     float width = avail.x;
     float height = width / 2.0F;
-    const float maxHeight = avail.y - ImGui::GetTextLineHeightWithSpacing();
+    const float maxHeight = avail.y - 2.0F * ImGui::GetTextLineHeightWithSpacing();
     if (height > maxHeight) {
         height = maxHeight;
         width = height * 2.0F;
@@ -351,24 +376,57 @@ void DrawGroundTrackPanel(const app::WatchedSatellite* watched, const core::Geod
     drawList->AddLine({you.x, you.y - 7.0F}, {you.x, you.y + 7.0F}, observerColor);
     LabelAt(drawList, you, "YOU", observerColor, corner.x);
 
-    if (watched->position) {
-        const ImU32 satelliteColor = ImGui::GetColorU32(text);
-        const ImVec2 p = Project(watched->position->geodetic, origin, size);
-        drawList->AddCircleFilled(p, 5.0F, satelliteColor);
-        // Above the dot rather than beside it, where the track itself runs.
-        const char* name = watched->satellite->tle.name.c_str();
-        const ImVec2 nameSize = ImGui::CalcTextSize(name);
-        const float nameX =
-            std::clamp(p.x - nameSize.x / 2.0F, origin.x + 2.0F, corner.x - nameSize.x - 2.0F);
-        drawList->AddText({nameX, p.y - 8.0F - nameSize.y}, satelliteColor, name);
+    // Every satellite with a position, as a marker that can be clicked to select it. `markers`
+    // and `indices` line up: indices[i] is the roster entry markers[i] belongs to.
+    std::vector<app::MapMarker> markers;
+    std::vector<std::size_t> indices;
+    for (std::size_t i = 0; i < roster.Size(); ++i) {
+        const app::WatchedSatellite& entry = roster.At(i);
+        if (entry.satellite && entry.position) {
+            const ImVec2 p = Project(entry.position->geodetic, origin, size);
+            markers.push_back({p.x, p.y});
+            indices.push_back(i);
+        }
+    }
+
+    // The map is one invisible button, so clicks on it reach this window (and are not taken as
+    // the start of a window drag); which satellite, if any, was clicked is worked out from where.
+    const bool clicked = ImGui::InvisibleButton("##map", size);
+    std::optional<std::size_t> hovered;
+    if (ImGui::IsItemHovered()) {
+        const ImVec2 mouse = ImGui::GetMousePos();
+        hovered = app::PickMarker(markers, mouse.x, mouse.y, kPickRadius);
+        if (hovered) {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+        }
+    }
+
+    // The selected one last, so it is drawn on top of any it overlaps.
+    const auto selectedIndex = static_cast<std::size_t>(roster.SelectedIndex());
+    for (int pass = 0; pass < 2; ++pass) {
+        for (std::size_t m = 0; m < markers.size(); ++m) {
+            const bool selected = indices[m] == selectedIndex;
+            if (selected != (pass == 1)) {
+                continue;
+            }
+            DrawSatelliteMarker(drawList, {markers[m].x, markers[m].y},
+                                roster.At(indices[m]).satellite->tle.name.c_str(), selected,
+                                hovered == m, origin, corner);
+        }
     }
     drawList->PopClipRect();
     drawList->AddRect(origin, corner, WithAlpha(text, 0.6F));
-    ImGui::Dummy(size);
 
     ImGui::TextDisabled("AMBER: WHERE IT PASSES OVER YOU.  DARK: NIGHT.  +30M, +1H: WHERE IT "
                         "WILL BE THEN.");
+    ImGui::TextDisabled("CLICK A SATELLITE ON THE MAP TO TRACK IT.");
     ImGui::End();
+
+    // Selected only now, after everything above has been drawn for the old selection, so this
+    // frame stays consistent; every panel follows the new one from the next frame on.
+    if (clicked && hovered) {
+        roster.SetSelectedIndex(static_cast<int>(indices[*hovered]));
+    }
 }
 
 } // namespace ui

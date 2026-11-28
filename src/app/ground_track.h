@@ -5,6 +5,7 @@
 #include "net/tle_cache.h"
 
 #include <chrono>
+#include <optional>
 #include <vector>
 
 namespace app {
@@ -42,5 +43,17 @@ ComputeObservedGroundTrack(const core::Sgp4Model& model, const core::Geodetic& o
 // drawn directly, because the ground track actually crosses the +-180 degree meridian between
 // them rather than the near side of the globe.
 bool CrossesAntimeridian(double lon1Deg, double lon2Deg);
+
+// A marker drawn on the map, in screen pixels.
+struct MapMarker {
+    float x = 0.0F;
+    float y = 0.0F;
+};
+
+// The index of the marker nearest to (`x`, `y`), if it is within `radius` pixels of it, or
+// nullopt if none is -- for picking a satellite on the map by clicking it. When two markers
+// overlap, the nearer one wins, and on an exact tie the first in the list.
+std::optional<std::size_t> PickMarker(const std::vector<MapMarker>& markers, float x, float y,
+                                      float radius);
 
 } // namespace app

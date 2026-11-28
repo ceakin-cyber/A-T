@@ -17,9 +17,14 @@ struct WatchEntry {
 
 struct Config {
     core::Geodetic observer = kObserver;
-    // Defaults to the ISS. Only watchlist.front() is tracked today; more entries are for when
-    // the app can track several satellites at once.
-    std::vector<WatchEntry> watchlist = {{25544, "ISS (ZARYA)"}};
+    // Defaults to a handful of well-known satellites, all in low Earth orbit (SDP4, for deep-space
+    // orbits, is not implemented), with the ISS first so it is the one selected at startup. Each
+    // entry costs one TLE fetch at startup, so the list is kept short. A config file's own watch
+    // lines replace it entirely.
+    std::vector<WatchEntry> watchlist = {
+        {25544, "ISS (ZARYA)"}, {48274, "CSS (TIANHE)"}, {20580, "HST"},
+        {33591, "NOAA 19"},     {25994, "TERRA"},
+    };
     // The zone times are shown in: "UTC", "LOCAL", or an IANA name such as "America/New_York"
     // (see app::SetDisplayTimeZone). Not checked here; an unknown name is reported, and UTC
     // kept, when the app applies it.
