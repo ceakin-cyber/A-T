@@ -151,6 +151,9 @@ int main(int /*argc*/, char** argv) {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    // No imgui.ini: the layout is never saved or loaded, so every startup opens the same default
+    // arrangement (see ui::DrawDockSpace) rather than wherever panels were left last time.
+    ImGui::GetIO().IniFilename = nullptr;
     ui::ApplyTerminalStyle();
 
     // Assets are copied next to the executable by CMake.

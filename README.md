@@ -18,7 +18,7 @@ A retro terminal-style satellite tracker, written in C++20 with OpenGL and Dear 
 - **Event log:** logs real `SIGNAL ACQUIRED` / `SIGNAL LOST` transitions as the satellite rises and sets.
 - **Operating rules:** a short, numbered, static list of station rules, read from a plain text file next to the executable; editing it and restarting picks up the change, no rebuild needed.
 - **Header status:** `NODE: ONLINE` or `OFFLINE`, and `MODE: LIVE`, `CACHED` or `LOW-VISIBILITY`, reflecting whether the TLE came from the network, a fresh cache, or a stale one after a failed fetch.
-- **Dockable dashboard:** the panels above are arranged with a real ImGui dockspace, so they can be dragged, resized and rearranged; your layout is remembered between runs.
+- **Dockable dashboard:** the panels above are arranged with a real ImGui dockspace, so they can be dragged between areas, split off and resized. Every startup opens the same layout, and no panel can be left floating: one dropped outside a dock goes back where it was.
 - **CRT post-processing:** the picture is rendered to a texture and passed through scanline, glow and vignette shaders. Press **F2** in the running app to tune all three live and see the frame cost.
 - **Orbital data:** the TLE comes from [Celestrak](https://celestrak.org/) and is cached on disk for two hours. If the network fails, the app falls back to a stale cached copy. With no network and no cache it still starts, and the panels show `NO DATA`.
 - **Config file:** the observer's location, the watchlist and the time zone are read from a plain text config file (`$XDG_CONFIG_HOME/a-t/config.txt`, or `~/.config/a-t/config.txt`) at startup, falling back to sane defaults (Greenwich, the ISS, UTC) if it is missing or a line in it can't be parsed.
