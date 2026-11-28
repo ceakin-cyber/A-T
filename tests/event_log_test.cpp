@@ -103,4 +103,14 @@ TEST(LogVisibilityChange, TracksARiseAndSetAndAnotherRise) {
     EXPECT_EQ(log.Entries()[2].time, At(4));
 }
 
+TEST(LogVisibilityChange, AfterForgettingTheNextCallOnlyRecordsAgain) {
+    app::EventLog log;
+    const auto t = net::Clock::time_point{};
+    log.LogVisibilityChange(t, false);
+    log.ForgetVisibility();
+    EXPECT_FALSE(log.LogVisibilityChange(t, true)); // a "rise" that came only from moving
+    EXPECT_TRUE(log.Entries().empty());
+    EXPECT_TRUE(log.LogVisibilityChange(t, false)); // a real set after that still logs
+}
+
 } // namespace

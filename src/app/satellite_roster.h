@@ -44,6 +44,13 @@ class SatelliteRoster {
     // next pass and event log even while it is not on screen.
     void Update(net::Clock::time_point now);
 
+    // Moves the observer every satellite is tracked from: each loaded one gets a new pass planner
+    // for the new spot, its next pass is cleared until the next Update works it out again, and
+    // its event log forgets whether it was above the old horizon, so moving does not log a rise
+    // or set that never happened (see EventLog::ForgetVisibility).
+    void SetObserver(const core::Geodetic& observer);
+    const core::Geodetic& Observer() const { return observer_; }
+
     std::size_t Size() const { return satellites_.size(); }
     const WatchedSatellite& At(std::size_t index) const { return satellites_.at(index); }
 
@@ -56,6 +63,7 @@ class SatelliteRoster {
 
   private:
     std::vector<WatchedSatellite> satellites_;
+    core::Geodetic observer_;
     int selectedIndex_ = 0;
 };
 

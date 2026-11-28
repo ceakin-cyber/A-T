@@ -2,7 +2,10 @@
 #include "app/observer.h"
 
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
+#include <limits>
 #include <numbers>
 
 namespace {
@@ -154,6 +157,122 @@ TEST(LoadConfig, ReturnsTheDefaultsWhenTheFileDoesNotExist) {
 
 TEST(DefaultConfigDir, EndsWithTheAppName) {
     EXPECT_EQ(app::DefaultConfigDir().filename(), "a-t");
+}
+
+TEST(LocationError, AcceptsAnOrdinaryLocation) {
+    EXPECT_FALSE(app::LocationError(38.8951, -77.0364, 0.02).has_value());
+}
+
+TEST(LocationError, AcceptsTheEdgesOfEveryRange) {
+    EXPECT_FALSE(app::LocationError(90.0, 180.0, app::kMaxObserverAltKm).has_value());
+    EXPECT_FALSE(app::LocationError(-90.0, -180.0, app::kMinObserverAltKm).has_value());
+}
+
+TEST(LocationError, RejectsAnOutOfRangeLatitude) {
+    EXPECT_EQ(app::LocationError(90.01, 0.0, 0.0), "LATITUDE MUST BE -90 TO 90");
+    EXPECT_EQ(app::LocationError(-91.0, 0.0, 0.0), "LATITUDE MUST BE -90 TO 90");
+}
+
+TEST(LocationError, RejectsAnOutOfRangeLongitude) {
+    EXPECT_EQ(app::LocationError(0.0, 180.5, 0.0), "LONGITUDE MUST BE -180 TO 180");
+}
+
+TEST(LocationError, RejectsAnOutOfRangeAltitude) {
+    EXPECT_TRUE(app::LocationError(0.0, 0.0, 10.0).has_value());
+    EXPECT_TRUE(app::LocationError(0.0, 0.0, -1.0).has_value());
+}
+
+TEST(LocationError, RejectsNaN) {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    EXPECT_TRUE(app::LocationError(nan, 0.0, 0.0).has_value());
+    EXPECT_TRUE(app::LocationError(0.0, nan, 0.0).has_value());
+    EXPECT_TRUE(app::LocationError(0.0, 0.0, nan).has_value());
+}
+
+const core::Geodetic kWashington = core::GeodeticFromDegrees(38.8951, -77.0364, 0.02);
+
+TEST(WithLocation, AnEmptyFileGetsEveryLine) {
+    EXPECT_EQ(app::WithLocation("", kWashington, "America/New_York"),
+              "observer_lat_deg = 38.895100\n"
+              "observer_lon_deg = -77.036400\n"
+              "observer_alt_km = 0.020\n"
+              "time_zone = America/New_York\n");
+}
+
+TEST(WithLocation, RewritesExistingLinesInPlaceAndKeepsEverythingElse) {
+    const std::string before = "# my station\n"
+                               "observer_lat_deg = 51.4779\n"
+                               "watch 25544 ISS (ZARYA)\n"
+                               "\n"
+                               "  observer_lon_deg=0.0\n"
+                               "observer_alt_km = 0.062\n"
+                               "time_zone = UTC\n"
+                               "watch 20580 HST\n";
+    EXPECT_EQ(app::WithLocation(before, kWashington, "LOCAL"), "# my station\n"
+                                                               "observer_lat_deg = 38.895100\n"
+                                                               "watch 25544 ISS (ZARYA)\n"
+                                                               "\n"
+                                                               "observer_lon_deg = -77.036400\n"
+                                                               "observer_alt_km = 0.020\n"
+                                                               "time_zone = LOCAL\n"
+                                                               "watch 20580 HST\n");
+}
+
+TEST(WithLocation, AddsOnlyTheLinesThatAreMissing) {
+    EXPECT_EQ(app::WithLocation("watch 20580 HST\ntime_zone = UTC\n", kWashington, "Asia/Tokyo"),
+              "watch 20580 HST\n"
+              "time_zone = Asia/Tokyo\n"
+              "observer_lat_deg = 38.895100\n"
+              "observer_lon_deg = -77.036400\n"
+              "observer_alt_km = 0.020\n");
+}
+
+TEST(WithLocation, LeavesCommentedOutLinesAlone) {
+    const std::string result = app::WithLocation("# observer_lat_deg = 1.0\n", kWashington, "UTC");
+    EXPECT_EQ(result.rfind("# observer_lat_deg = 1.0\n", 0), 0U);
+    EXPECT_NE(result.find("\nobserver_lat_deg = 38.895100\n"), std::string::npos);
+}
+
+TEST(WithLocation, RewritesEveryDuplicateSoNoStaleOneWins) {
+    const std::string result =
+        app::WithLocation("observer_lat_deg = 1.0\nobserver_lat_deg = 2.0\n", kWashington, "UTC");
+    EXPECT_EQ(result.find("1.0"), std::string::npos);
+    EXPECT_EQ(result.find("2.0"), std::string::npos);
+}
+
+TEST(WithLocation, RoundTripsThroughParseConfig) {
+    const std::string text =
+        app::WithLocation("watch 20580 HST\n", kWashington, "America/New_York");
+    const app::Config config = app::ParseConfig(text);
+    EXPECT_NEAR(config.observer.latitude, kWashington.latitude, 1e-9);
+    EXPECT_NEAR(config.observer.longitude, kWashington.longitude, 1e-9);
+    EXPECT_NEAR(config.observer.altitudeKm, kWashington.altitudeKm, 1e-9);
+    EXPECT_EQ(config.timeZone, "America/New_York");
+    ASSERT_EQ(config.watchlist.size(), 1U);
+    EXPECT_EQ(config.watchlist[0].noradId, 20580);
+}
+
+TEST(SaveLocation, CreatesTheFileAndDirectoryAndKeepsWhatWasThere) {
+    const std::filesystem::path dir =
+        std::filesystem::temp_directory_path() / "a-t-save-location-test";
+    std::filesystem::remove_all(dir);
+    const std::filesystem::path path = dir / "nested" / "config.txt";
+
+    ASSERT_TRUE(app::SaveLocation(path, kWashington, "UTC"));
+    EXPECT_NEAR(app::LoadConfig(path).observer.latitude, kWashington.latitude, 1e-9);
+
+    {
+        std::ofstream append(path, std::ios::app);
+        append << "watch 20580 HST\n";
+    }
+    const core::Geodetic tokyo = core::GeodeticFromDegrees(35.6895, 139.6917, 0.04);
+    ASSERT_TRUE(app::SaveLocation(path, tokyo, "Asia/Tokyo"));
+    const app::Config config = app::LoadConfig(path);
+    EXPECT_NEAR(config.observer.longitude, tokyo.longitude, 1e-9);
+    EXPECT_EQ(config.timeZone, "Asia/Tokyo");
+    ASSERT_EQ(config.watchlist.size(), 1U);
+    EXPECT_EQ(config.watchlist[0].noradId, 20580);
+    std::filesystem::remove_all(dir);
 }
 
 } // namespace

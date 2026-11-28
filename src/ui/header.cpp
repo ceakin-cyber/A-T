@@ -18,17 +18,17 @@ namespace {
 // continent, west to east. Any other IANA zone can be set with the config file's time_zone line,
 // and then shows here too. A zone missing from this computer's time zone database is left out.
 constexpr const char* kCommonTimeZones[] = {
-    "America/Los_Angeles", "America/Denver",  "America/Chicago",     "America/New_York",
-    "America/Sao_Paulo",   "Europe/London",   "Europe/Paris",        "Europe/Moscow",
-    "Africa/Johannesburg", "Asia/Dubai",      "Asia/Kolkata",        "Asia/Shanghai",
+    "America/Los_Angeles", "America/Denver",   "America/Chicago",  "America/New_York",
+    "America/Sao_Paulo",   "Europe/London",    "Europe/Paris",     "Europe/Moscow",
+    "Africa/Johannesburg", "Asia/Dubai",       "Asia/Kolkata",     "Asia/Shanghai",
     "Asia/Tokyo",          "Australia/Sydney", "Pacific/Auckland",
 };
 
-// "ZONE:" and a list to switch the time zone every time in the app is shown in (see
-// app::SetDisplayTimeZone). The choice lasts until the app closes; the config file's time_zone
-// line sets the one it starts in. Drawn with no vertical frame padding, so the list's button fits
-// the header's single line of text.
-void TimeZoneSelector() {
+// "ZONE:" and a list of time zones to show every time in the app in (see app::SetDisplayTimeZone).
+// Returns the zone picked from it this frame, if one other than the current zone was; switching
+// to it is the caller's job (see DrawHeaderBar). Drawn with no vertical frame padding, so the
+// list's button fits the header's single line of text.
+std::optional<std::string> TimeZoneSelector() {
     ImGui::TextDisabled("ZONE:");
     ImGui::SameLine();
 
@@ -38,6 +38,7 @@ void TimeZoneSelector() {
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {ImGui::GetStyle().FramePadding.x, 0.0F});
     ImGui::SetNextItemWidth(ImGui::CalcTextSize(preview.c_str()).x + ImGui::GetFrameHeight() +
                             ImGui::GetStyle().FramePadding.x * 2.0F);
+    std::optional<std::string> picked;
     if (ImGui::BeginCombo("##timezone", preview.c_str())) {
         std::vector<std::string> choices = {app::kUtcTimeZone, app::kLocalTimeZone};
         for (const char* zone : kCommonTimeZones) {
@@ -50,8 +51,8 @@ void TimeZoneSelector() {
         }
         for (const std::string& zone : choices) {
             const bool selected = zone == current;
-            if (ImGui::Selectable(zone.c_str(), selected)) {
-                app::SetDisplayTimeZone(zone);
+            if (ImGui::Selectable(zone.c_str(), selected) && !selected) {
+                picked = zone;
             }
             if (selected) {
                 ImGui::SetItemDefaultFocus();
@@ -60,11 +61,13 @@ void TimeZoneSelector() {
         ImGui::EndCombo();
     }
     ImGui::PopStyleVar();
+    return picked;
 }
 
 } // namespace
 
-float DrawHeaderBar(const app::TrackedSatellite* satellite) {
+float DrawHeaderBar(const app::TrackedSatellite* satellite,
+                    std::optional<std::string>& pickedZone) {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     const ImGuiStyle& style = ImGui::GetStyle();
     const float height = ImGui::GetTextLineHeight() + style.WindowPadding.y * 2.0F;
@@ -101,7 +104,7 @@ float DrawHeaderBar(const app::TrackedSatellite* satellite) {
         ImGui::SameLine();
         ImGui::TextDisabled("|");
         ImGui::SameLine();
-        TimeZoneSelector();
+        pickedZone = TimeZoneSelector();
     }
     ImGui::End();
 

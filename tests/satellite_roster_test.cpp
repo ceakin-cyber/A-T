@@ -3,6 +3,7 @@
 #include "app/tracked_satellite.h"
 
 #include <chrono>
+#include <cmath>
 #include <gtest/gtest.h>
 
 namespace {
@@ -138,6 +139,64 @@ TEST(UpdateWatchedSatellite, DoesNothingIfTheSatelliteNeverLoaded) {
     EXPECT_FALSE(watched.position.has_value());
     EXPECT_FALSE(watched.nextPass.has_value());
     EXPECT_TRUE(watched.eventLog.Entries().empty());
+}
+
+TEST(SatelliteRoster, StartsAtTheGivenObserver) {
+    app::SatelliteRoster roster(Watchlist(), app::kObserver, FakeLoader());
+    EXPECT_DOUBLE_EQ(roster.Observer().latitude, app::kObserver.latitude);
+}
+
+TEST(SatelliteRoster, SetObserverMovesWherePassesAreWorkedOutFrom) {
+    const auto now = FromJulianDate(kEpochJd);
+    app::SatelliteRoster roster(Watchlist(), app::kObserver, FakeLoader());
+    roster.Update(now);
+    ASSERT_TRUE(roster.At(0).nextPass.has_value());
+    const core::Pass fromGreenwich = *roster.At(0).nextPass;
+
+    const core::Geodetic sydney = core::GeodeticFromDegrees(-33.8688, 151.2093, 0.058);
+    roster.SetObserver(sydney);
+    EXPECT_DOUBLE_EQ(roster.Observer().latitude, sydney.latitude);
+    EXPECT_FALSE(roster.At(0).nextPass.has_value()); // cleared until the next Update
+
+    roster.Update(now);
+    ASSERT_TRUE(roster.At(0).nextPass.has_value());
+    // Half a world away, the next pass is a different one.
+    EXPECT_GT(std::abs(roster.At(0).nextPass->riseJd - fromGreenwich.riseJd), 1.0 / 1440.0);
+}
+
+TEST(SatelliteRoster, SetObserverMatchesARosterBuiltThereFromTheStart) {
+    const auto now = FromJulianDate(kEpochJd);
+    const core::Geodetic sydney = core::GeodeticFromDegrees(-33.8688, 151.2093, 0.058);
+    app::SatelliteRoster moved(Watchlist(), app::kObserver, FakeLoader());
+    moved.Update(now);
+    moved.SetObserver(sydney);
+    moved.Update(now);
+    app::SatelliteRoster fresh(Watchlist(), sydney, FakeLoader());
+    fresh.Update(now);
+    ASSERT_TRUE(moved.At(0).nextPass.has_value());
+    ASSERT_TRUE(fresh.At(0).nextPass.has_value());
+    EXPECT_DOUBLE_EQ(moved.At(0).nextPass->riseJd, fresh.At(0).nextPass->riseJd);
+}
+
+TEST(SatelliteRoster, SetObserverDoesNotLogARiseOrSetFromMovingAlone) {
+    app::SatelliteRoster roster(Watchlist(), app::kObserver, FakeLoader());
+    // Step until the ISS is above Greenwich, then move somewhere it is not.
+    auto now = FromJulianDate(kEpochJd);
+    roster.Update(now);
+    ASSERT_TRUE(roster.At(0).nextPass.has_value());
+    now = FromJulianDate(roster.At(0).nextPass->maxElevationJd);
+    roster.Update(now);
+    const std::size_t logged = roster.At(0).eventLog.Entries().size();
+
+    roster.SetObserver(core::GeodeticFromDegrees(-33.8688, 151.2093, 0.058));
+    roster.Update(now);
+    EXPECT_EQ(roster.At(0).eventLog.Entries().size(), logged);
+}
+
+TEST(SatelliteRoster, SetObserverSkipsEntriesThatNeverLoaded) {
+    app::SatelliteRoster roster(Watchlist(), app::kObserver, FakeLoader());
+    roster.SetObserver(core::GeodeticFromDegrees(10.0, 20.0, 0.0));
+    EXPECT_FALSE(roster.At(1).planner.has_value());
 }
 
 } // namespace

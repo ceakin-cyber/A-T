@@ -87,4 +87,100 @@ TEST_F(TimeZoneTest, CanSwitchToTheComputersOwnZoneAndBack) {
     EXPECT_EQ(app::FormatTime(kSeptember), "09-21 14:32:10");
 }
 
+TEST(ApproximateTimeZone, IsUtcNearGreenwich) {
+    EXPECT_EQ(app::ApproximateTimeZone(0.0), "UTC");
+    EXPECT_EQ(app::ApproximateTimeZone(7.4), "UTC");
+    EXPECT_EQ(app::ApproximateTimeZone(-7.4), "UTC");
+}
+
+// The Etc zones' sign is reversed: east of Greenwich is ahead of UTC but named "GMT-".
+TEST(ApproximateTimeZone, EastIsGmtMinus) {
+    EXPECT_EQ(app::ApproximateTimeZone(151.2093), "Etc/GMT-10"); // Sydney, UTC+10 standard
+    EXPECT_EQ(app::ApproximateTimeZone(7.6), "Etc/GMT-1");
+}
+
+TEST(ApproximateTimeZone, WestIsGmtPlus) {
+    EXPECT_EQ(app::ApproximateTimeZone(-77.0364), "Etc/GMT+5"); // Washington, UTC-5 standard
+    EXPECT_EQ(app::ApproximateTimeZone(-140.0), "Etc/GMT+9");
+}
+
+TEST(ApproximateTimeZone, StaysWithinTheEtcZonesAtTheDateLine) {
+    EXPECT_EQ(app::ApproximateTimeZone(180.0), "Etc/GMT-12");
+    EXPECT_EQ(app::ApproximateTimeZone(-180.0), "Etc/GMT+12");
+}
+
+// Every name it can give is one the app accepts, so the fallback always takes effect.
+TEST(ApproximateTimeZone, EveryAnswerIsAKnownZone) {
+    for (int lon = -180; lon <= 180; lon += 5) {
+        EXPECT_TRUE(app::IsKnownTimeZone(app::ApproximateTimeZone(lon))) << lon;
+    }
+}
+
+// A few real lines of zone1970.tab, comments and all.
+const char* const kZoneTab = "# tzdb timezone descriptions\n"
+                             "#\n"
+                             "#country-\n"
+                             "#codes\tcoordinates\tTZ\tcomments\n"
+                             "AU\t-3352+15113\tAustralia/Sydney\tNew South Wales (most areas)\n"
+                             "GB,GG,IM,JE\t+513030-0000731\tEurope/London\n"
+                             "US\t+404251-0740023\tAmerica/New_York\tEastern (most areas)\n"
+                             "US\t+415100-0873900\tAmerica/Chicago\tCentral (most areas)\n";
+
+double Deg(double radians) {
+    return radians * 180.0 / 3.14159265358979323846;
+}
+
+TEST(ParseZoneTabLocation, ReadsDegreesAndMinutes) {
+    const auto sydney = app::ParseZoneTabLocation(kZoneTab, "Australia/Sydney");
+    ASSERT_TRUE(sydney.has_value());
+    EXPECT_NEAR(Deg(sydney->latitude), -(33.0 + 52.0 / 60.0), 1e-9);
+    EXPECT_NEAR(Deg(sydney->longitude), 151.0 + 13.0 / 60.0, 1e-9);
+    EXPECT_DOUBLE_EQ(sydney->altitudeKm, 0.0);
+}
+
+TEST(ParseZoneTabLocation, ReadsDegreesMinutesAndSeconds) {
+    const auto newYork = app::ParseZoneTabLocation(kZoneTab, "America/New_York");
+    ASSERT_TRUE(newYork.has_value());
+    EXPECT_NEAR(Deg(newYork->latitude), 40.0 + 42.0 / 60.0 + 51.0 / 3600.0, 1e-9);
+    EXPECT_NEAR(Deg(newYork->longitude), -(74.0 + 0.0 / 60.0 + 23.0 / 3600.0), 1e-9);
+}
+
+TEST(ParseZoneTabLocation, ReadsALineWithNoComment) {
+    const auto london = app::ParseZoneTabLocation(kZoneTab, "Europe/London");
+    ASSERT_TRUE(london.has_value());
+    EXPECT_NEAR(Deg(london->latitude), 51.0 + 30.0 / 60.0 + 30.0 / 3600.0, 1e-9);
+    EXPECT_NEAR(Deg(london->longitude), -(7.0 / 60.0 + 31.0 / 3600.0), 1e-9);
+}
+
+TEST(ParseZoneTabLocation, MatchesTheWholeZoneName) {
+    EXPECT_FALSE(app::ParseZoneTabLocation(kZoneTab, "America/New").has_value());
+    EXPECT_FALSE(app::ParseZoneTabLocation(kZoneTab, "Asia/Tokyo").has_value());
+    EXPECT_FALSE(app::ParseZoneTabLocation("", "Europe/London").has_value());
+}
+
+TEST(ParseZoneTabLocation, RejectsMalformedCoordinates) {
+    EXPECT_FALSE(app::ParseZoneTabLocation("XX\t+40x2-07400\tBad/Zone\n", "Bad/Zone").has_value());
+    EXPECT_FALSE(app::ParseZoneTabLocation("XX\t+404\tBad/Zone\n", "Bad/Zone").has_value());
+}
+
+// Against this computer's own time zone database.
+TEST(TimeZoneLocation, FindsAZonesCityInTheRealDatabase) {
+    const auto newYork = app::TimeZoneLocation("America/New_York");
+    ASSERT_TRUE(newYork.has_value());
+    EXPECT_NEAR(Deg(newYork->latitude), 40.71, 0.01);
+    EXPECT_NEAR(Deg(newYork->longitude), -74.01, 0.01);
+}
+
+TEST(TimeZoneLocation, ZonesTiedToNoPlaceHaveNoLocation) {
+    EXPECT_FALSE(app::TimeZoneLocation("UTC").has_value());
+    EXPECT_FALSE(app::TimeZoneLocation("Etc/GMT-9").has_value());
+    EXPECT_FALSE(app::TimeZoneLocation("Not/A_Zone").has_value());
+}
+
+TEST(TimeZonePlaceName, IsTheLastPartUpperCasedWithSpaces) {
+    EXPECT_EQ(app::TimeZonePlaceName("America/New_York"), "NEW YORK");
+    EXPECT_EQ(app::TimeZonePlaceName("America/Argentina/Buenos_Aires"), "BUENOS AIRES");
+    EXPECT_EQ(app::TimeZonePlaceName("UTC"), "UTC");
+}
+
 } // namespace

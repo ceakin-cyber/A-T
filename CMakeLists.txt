@@ -72,7 +72,7 @@ add_library(core STATIC src/core/celestial.cpp src/core/constellation.cpp src/co
 target_include_directories(core PUBLIC src)
 
 # Network access and the on-disk TLE cache.
-add_library(net STATIC src/net/kp_index_cache.cpp src/net/kp_index_fetch.cpp src/net/kp_index_source.cpp src/net/tle_fetch.cpp src/net/tle_cache.cpp src/net/tle_source.cpp)
+add_library(net STATIC src/net/kp_index_cache.cpp src/net/kp_index_fetch.cpp src/net/kp_index_source.cpp src/net/geolocation.cpp src/net/json_fields.cpp src/net/time_zone_lookup.cpp src/net/tle_fetch.cpp src/net/tle_cache.cpp src/net/tle_source.cpp)
 target_include_directories(net PUBLIC src)
 target_link_libraries(net PRIVATE cpr::cpr)
 
@@ -81,7 +81,7 @@ add_library(app STATIC src/app/config.cpp src/app/event_log.cpp src/app/format.c
 target_include_directories(app PUBLIC src)
 target_link_libraries(app PUBLIC core net)
 
-add_executable(a-t src/main.cpp src/ui/bloom_chain.cpp src/ui/crt_tuning_panel.cpp src/ui/dockspace.cpp src/ui/event_log_panel.cpp src/ui/framebuffer.cpp src/ui/fullscreen_triangle.cpp src/ui/ground_track_panel.cpp src/ui/header.cpp src/ui/incoming_transmission_panel.cpp src/ui/land_mesh.cpp src/ui/log_panel.cpp src/ui/lunar_alignment_panel.cpp src/ui/operating_rules_panel.cpp src/ui/pass_panel.cpp src/ui/relay_queue_panel.cpp src/ui/rows.cpp src/ui/screen_pass.cpp src/ui/shader.cpp src/ui/signal_quality_panel.cpp src/ui/star_map_panel.cpp src/ui/style.cpp src/ui/system_status_panel.cpp src/ui/tracker_panel.cpp src/ui/watchlist_panel.cpp)
+add_executable(a-t src/main.cpp src/ui/bloom_chain.cpp src/ui/crt_tuning_panel.cpp src/ui/dockspace.cpp src/ui/event_log_panel.cpp src/ui/framebuffer.cpp src/ui/fullscreen_triangle.cpp src/ui/ground_track_panel.cpp src/ui/header.cpp src/ui/incoming_transmission_panel.cpp src/ui/land_mesh.cpp src/ui/location_panel.cpp src/ui/log_panel.cpp src/ui/lunar_alignment_panel.cpp src/ui/operating_rules_panel.cpp src/ui/pass_panel.cpp src/ui/relay_queue_panel.cpp src/ui/rows.cpp src/ui/screen_pass.cpp src/ui/shader.cpp src/ui/signal_quality_panel.cpp src/ui/star_map_panel.cpp src/ui/style.cpp src/ui/system_status_panel.cpp src/ui/tracker_panel.cpp src/ui/watchlist_panel.cpp)
 target_include_directories(a-t PRIVATE src)
 target_link_libraries(a-t PRIVATE app core net glfw glad imgui)
 # glad provides the GL headers; keep GLFW from including its own.
@@ -120,7 +120,7 @@ set(CPACK_COMPONENT_INCLUDE_TOPLEVEL_DIRECTORY ON)
 include(CPack)
 
 enable_testing()
-add_executable(tests tests/celestial_test.cpp tests/config_test.cpp tests/constellation_test.cpp tests/event_log_test.cpp tests/star_catalog_test.cpp tests/ground_track_test.cpp tests/satellite_roster_test.cpp tests/pass_planner_test.cpp tests/passes_test.cpp tests/observer_test.cpp tests/observing_test.cpp tests/format_test.cpp tests/tle_age_test.cpp tests/satellite_position_test.cpp tests/star_map_time_test.cpp tests/sun_test.cpp tests/system_status_test.cpp tests/transmission_events_test.cpp tests/typing_effect_test.cpp tests/frames_test.cpp tests/geodetic_test.cpp tests/kepler_test.cpp tests/kp_index_cache_test.cpp tests/land_test.cpp tests/kp_index_fetch_test.cpp tests/kp_index_source_test.cpp tests/lunar_test.cpp tests/moon_disk_test.cpp tests/operating_rules_test.cpp tests/received_transmissions_test.cpp tests/relay_queue_test.cpp tests/sgp4_init_test.cpp tests/sgp4_propagate_test.cpp tests/sgp4_secular_test.cpp tests/signal_quality_test.cpp tests/time_test.cpp tests/time_zone_test.cpp tests/tle_test.cpp tests/topocentric_test.cpp tests/tracked_satellite_test.cpp tests/tle_cache_test.cpp tests/tle_source_test.cpp)
+add_executable(tests tests/celestial_test.cpp tests/config_test.cpp tests/constellation_test.cpp tests/event_log_test.cpp tests/star_catalog_test.cpp tests/ground_track_test.cpp tests/satellite_roster_test.cpp tests/pass_planner_test.cpp tests/passes_test.cpp tests/observer_test.cpp tests/observing_test.cpp tests/format_test.cpp tests/tle_age_test.cpp tests/satellite_position_test.cpp tests/star_map_time_test.cpp tests/sun_test.cpp tests/system_status_test.cpp tests/transmission_events_test.cpp tests/typing_effect_test.cpp tests/frames_test.cpp tests/geodetic_test.cpp tests/geolocation_test.cpp tests/time_zone_lookup_test.cpp tests/kepler_test.cpp tests/kp_index_cache_test.cpp tests/land_test.cpp tests/kp_index_fetch_test.cpp tests/kp_index_source_test.cpp tests/lunar_test.cpp tests/moon_disk_test.cpp tests/operating_rules_test.cpp tests/received_transmissions_test.cpp tests/relay_queue_test.cpp tests/sgp4_init_test.cpp tests/sgp4_propagate_test.cpp tests/sgp4_secular_test.cpp tests/signal_quality_test.cpp tests/time_test.cpp tests/time_zone_test.cpp tests/tle_test.cpp tests/topocentric_test.cpp tests/tracked_satellite_test.cpp tests/tle_cache_test.cpp tests/tle_source_test.cpp)
 target_link_libraries(tests PRIVATE app core net GTest::gtest_main)
 include(GoogleTest)
 gtest_discover_tests(tests)

@@ -21,7 +21,8 @@ void UpdateWatchedSatellite(WatchedSatellite& watched, net::Clock::time_point no
 }
 
 SatelliteRoster::SatelliteRoster(const std::vector<WatchEntry>& watchlist,
-                                 const core::Geodetic& observer, SatelliteLoader loader) {
+                                 const core::Geodetic& observer, SatelliteLoader loader)
+    : observer_(observer) {
     for (const WatchEntry& entry : watchlist) {
         WatchedSatellite watched;
         watched.entry = entry;
@@ -36,6 +37,18 @@ SatelliteRoster::SatelliteRoster(const std::vector<WatchEntry>& watchlist,
 void SatelliteRoster::Update(net::Clock::time_point now) {
     for (WatchedSatellite& watched : satellites_) {
         UpdateWatchedSatellite(watched, now);
+    }
+}
+
+void SatelliteRoster::SetObserver(const core::Geodetic& observer) {
+    observer_ = observer;
+    for (WatchedSatellite& watched : satellites_) {
+        if (!watched.satellite) {
+            continue;
+        }
+        watched.planner.emplace(watched.satellite->model, observer);
+        watched.nextPass.reset();
+        watched.eventLog.ForgetVisibility();
     }
 }
 
