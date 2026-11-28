@@ -111,4 +111,35 @@ TEST(CrossesAntimeridian, TheBoundaryItselfIsNotFlagged) {
     EXPECT_FALSE(app::CrossesAntimeridian(-180.0, 0.0));
 }
 
+TEST(PickMarker, PicksTheMarkerUnderTheCursor) {
+    const std::vector<app::MapMarker> markers = {{10.0F, 10.0F}, {100.0F, 50.0F}};
+    EXPECT_EQ(app::PickMarker(markers, 102.0F, 48.0F, 8.0F), 1U);
+}
+
+TEST(PickMarker, PicksNothingWhenEveryMarkerIsOutOfReach) {
+    const std::vector<app::MapMarker> markers = {{10.0F, 10.0F}, {100.0F, 50.0F}};
+    EXPECT_FALSE(app::PickMarker(markers, 50.0F, 30.0F, 8.0F).has_value());
+}
+
+TEST(PickMarker, TheEdgeOfTheRadiusStillCounts) {
+    const std::vector<app::MapMarker> markers = {{0.0F, 0.0F}};
+    EXPECT_EQ(app::PickMarker(markers, 3.0F, 4.0F, 5.0F), 0U);
+    EXPECT_FALSE(app::PickMarker(markers, 3.0F, 4.1F, 5.0F).has_value());
+}
+
+TEST(PickMarker, OverlappingMarkersPickTheNearer) {
+    const std::vector<app::MapMarker> markers = {{0.0F, 0.0F}, {6.0F, 0.0F}};
+    EXPECT_EQ(app::PickMarker(markers, 4.0F, 0.0F, 8.0F), 1U);
+    EXPECT_EQ(app::PickMarker(markers, 2.0F, 0.0F, 8.0F), 0U);
+}
+
+TEST(PickMarker, AnExactTieGoesToTheFirst) {
+    const std::vector<app::MapMarker> markers = {{0.0F, 0.0F}, {6.0F, 0.0F}};
+    EXPECT_EQ(app::PickMarker(markers, 3.0F, 0.0F, 8.0F), 0U);
+}
+
+TEST(PickMarker, NoMarkersPicksNothing) {
+    EXPECT_FALSE(app::PickMarker({}, 0.0F, 0.0F, 8.0F).has_value());
+}
+
 } // namespace

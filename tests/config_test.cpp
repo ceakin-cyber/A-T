@@ -18,9 +18,14 @@ TEST(ParseConfig, EmptyTextGivesTheDefaults) {
     EXPECT_DOUBLE_EQ(config.observer.latitude, app::kObserver.latitude);
     EXPECT_DOUBLE_EQ(config.observer.longitude, app::kObserver.longitude);
     EXPECT_DOUBLE_EQ(config.observer.altitudeKm, app::kObserver.altitudeKm);
-    ASSERT_EQ(config.watchlist.size(), 1U);
+    ASSERT_EQ(config.watchlist.size(), 5U);
+    // The ISS first, so it is the satellite selected at startup.
     EXPECT_EQ(config.watchlist[0].noradId, 25544);
     EXPECT_EQ(config.watchlist[0].name, "ISS (ZARYA)");
+    EXPECT_EQ(config.watchlist[1].noradId, 48274);
+    EXPECT_EQ(config.watchlist[2].noradId, 20580);
+    EXPECT_EQ(config.watchlist[3].noradId, 33591);
+    EXPECT_EQ(config.watchlist[4].noradId, 25994);
 }
 
 TEST(ParseConfig, ReadsTheObserverLocation) {
@@ -142,7 +147,8 @@ TEST(ParseConfig, DoesNotTreatAKeyStartingWithWatchAsAWatchLine) {
 TEST(LoadConfig, ReturnsTheDefaultsWhenTheFileDoesNotExist) {
     const app::Config config = app::LoadConfig("/nonexistent/path/config.txt");
     EXPECT_DOUBLE_EQ(config.observer.latitude, app::kObserver.latitude);
-    ASSERT_EQ(config.watchlist.size(), 1U);
+    const app::Config defaults;
+    ASSERT_EQ(config.watchlist.size(), defaults.watchlist.size());
     EXPECT_EQ(config.watchlist[0].noradId, 25544);
 }
 

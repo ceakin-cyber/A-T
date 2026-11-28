@@ -63,4 +63,20 @@ bool CrossesAntimeridian(double lon1Deg, double lon2Deg) {
     return std::fabs(lon1Deg - lon2Deg) > 180.0;
 }
 
+std::optional<std::size_t> PickMarker(const std::vector<MapMarker>& markers, float x, float y,
+                                      float radius) {
+    std::optional<std::size_t> nearest;
+    float nearestDistanceSq = radius * radius;
+    for (std::size_t i = 0; i < markers.size(); ++i) {
+        const float dx = markers[i].x - x;
+        const float dy = markers[i].y - y;
+        const float distanceSq = dx * dx + dy * dy;
+        if (distanceSq <= nearestDistanceSq && (!nearest || distanceSq < nearestDistanceSq)) {
+            nearest = i;
+            nearestDistanceSq = distanceSq;
+        }
+    }
+    return nearest;
+}
+
 } // namespace app
