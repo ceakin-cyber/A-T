@@ -28,6 +28,11 @@ class EventLog {
     // app mid-pass does not claim a rise just happened. Returns true if it logged something.
     bool LogVisibilityChange(net::Clock::time_point now, bool isAboveHorizon);
 
+    // Forgets the state LogVisibilityChange last saw, so its next call only records again, as if
+    // it were the first. For when the observer moves: the satellite is then above or below a
+    // different horizon, and a change that comes only from moving is no real rise or set.
+    void ForgetVisibility() { lastAboveHorizon_.reset(); }
+
     const std::deque<LogEntry>& Entries() const { return entries_; }
 
   private:

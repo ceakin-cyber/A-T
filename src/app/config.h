@@ -50,4 +50,26 @@ Config ParseConfig(const std::string& text);
 // error) if the file does not exist or cannot be read.
 Config LoadConfig(const std::filesystem::path& path);
 
+// Why a location typed into the app cannot be used, or nullopt if it can: the latitude must be
+// within [-90, 90] degrees, the longitude within [-180, 180], and the altitude within
+// [kMinObserverAltKm, kMaxObserverAltKm] -- from the shore of the Dead Sea to above Everest.
+inline constexpr double kMinObserverAltKm = -0.5;
+inline constexpr double kMaxObserverAltKm = 9.0;
+std::optional<std::string> LocationError(double latitudeDeg, double longitudeDeg,
+                                         double altitudeKm);
+
+// `text` (a config file's contents) with its observer and time zone lines set to `observer` and
+// `timeZone`: each existing observer_lat_deg / observer_lon_deg / observer_alt_km / time_zone
+// line is rewritten in place, and any that are missing are added at the end. Every other line
+// -- watch entries, comments, blank lines, even ones ParseConfig would skip -- is kept as it was,
+// so saving a location never loses anything the user wrote.
+std::string WithLocation(const std::string& text, const core::Geodetic& observer,
+                         const std::string& timeZone);
+
+// Writes `observer` and `timeZone` into the config file at `path` (see WithLocation), creating
+// the file, and its directory, if they do not exist yet. Returns false, after printing the reason
+// to stderr, if it cannot be written.
+bool SaveLocation(const std::filesystem::path& path, const core::Geodetic& observer,
+                  const std::string& timeZone);
+
 } // namespace app

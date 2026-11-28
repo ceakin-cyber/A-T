@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <charconv>
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -142,6 +143,98 @@ Config LoadConfig(const fs::path& path) {
     std::ostringstream buffer;
     buffer << file.rdbuf();
     return ParseConfig(buffer.str());
+}
+
+std::optional<std::string> LocationError(double latitudeDeg, double longitudeDeg,
+                                         double altitudeKm) {
+    // Written so a NaN fails every check too, rather than slipping through all of them.
+    if (!(latitudeDeg >= -90.0 && latitudeDeg <= 90.0)) {
+        return "LATITUDE MUST BE -90 TO 90";
+    }
+    if (!(longitudeDeg >= -180.0 && longitudeDeg <= 180.0)) {
+        return "LONGITUDE MUST BE -180 TO 180";
+    }
+    if (!(altitudeKm >= kMinObserverAltKm && altitudeKm <= kMaxObserverAltKm)) {
+        char message[48];
+        std::snprintf(message, sizeof message, "ALTITUDE MUST BE %.1f TO %.1f KM",
+                      kMinObserverAltKm, kMaxObserverAltKm);
+        return message;
+    }
+    return std::nullopt;
+}
+
+std::string WithLocation(const std::string& text, const core::Geodetic& observer,
+                         const std::string& timeZone) {
+    char lat[32];
+    char lon[32];
+    char alt[32];
+    // Six decimal places is about 10 cm: more than any location needs, so nothing is lost.
+    std::snprintf(lat, sizeof lat, "%.6f", observer.latitude * 180.0 / std::numbers::pi);
+    std::snprintf(lon, sizeof lon, "%.6f", observer.longitude * 180.0 / std::numbers::pi);
+    std::snprintf(alt, sizeof alt, "%.3f", observer.altitudeKm);
+    struct Field {
+        const char* key;
+        std::string value;
+        bool written = false;
+    };
+    Field fields[] = {{"observer_lat_deg", lat},
+                      {"observer_lon_deg", lon},
+                      {"observer_alt_km", alt},
+                      {"time_zone", timeZone}};
+
+    std::ostringstream out;
+    std::istringstream stream(text);
+    std::string rawLine;
+    while (std::getline(stream, rawLine)) {
+        const std::string_view line = Trim(rawLine);
+        Field* match = nullptr;
+        if (!line.empty() && line.front() != '#') {
+            if (const auto assignment = SplitAssignment(line)) {
+                for (Field& field : fields) {
+                    if (assignment->first == field.key) {
+                        match = &field;
+                    }
+                }
+            }
+        }
+        if (match == nullptr) {
+            out << rawLine << '\n';
+        } else {
+            // Every copy of the line is rewritten, not only the first: ParseConfig takes the
+            // last one, so a stale duplicate further down would otherwise win.
+            out << match->key << " = " << match->value << '\n';
+            match->written = true;
+        }
+    }
+    for (const Field& field : fields) {
+        if (!field.written) {
+            out << field.key << " = " << field.value << '\n';
+        }
+    }
+    return out.str();
+}
+
+bool SaveLocation(const fs::path& path, const core::Geodetic& observer,
+                  const std::string& timeZone) {
+    std::string existing;
+    if (std::ifstream file(path); file) {
+        std::ostringstream buffer;
+        buffer << file.rdbuf();
+        existing = buffer.str();
+    }
+
+    std::error_code error;
+    fs::create_directories(path.parent_path(), error);
+    if (error) {
+        std::cerr << "Could not create " << path.parent_path() << ": " << error.message() << '\n';
+        return false;
+    }
+    std::ofstream file(path, std::ios::trunc);
+    if (!(file << WithLocation(existing, observer, timeZone))) {
+        std::cerr << "Could not write " << path << '\n';
+        return false;
+    }
+    return true;
 }
 
 } // namespace app

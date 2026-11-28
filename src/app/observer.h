@@ -4,9 +4,8 @@
 
 namespace app {
 
-// Where the observer is standing, for pass predictions and sky views. This is a placeholder at
-// the Royal Observatory in Greenwich; change it to your own location. A config file will
-// replace it later.
+// Where the observer stands by default, for pass predictions and sky views: the Royal Observatory
+// in Greenwich. The config file's observer lines, or the LOCATION panel, replace it.
 inline constexpr core::Geodetic kObserver = core::GeodeticFromDegrees(51.4779, 0.0, 0.062);
 
 } // namespace app

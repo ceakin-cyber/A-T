@@ -194,19 +194,24 @@ std::string In(double julianDate, net::Clock::time_point now) {
 }
 
 // The next time the satellite can be seen by eye, looked up again only every few minutes, when
-// a different satellite is selected, or once the cached sighting is over.
+// a different satellite is selected or the observer moves, or once the cached sighting is over.
 const std::optional<app::VisiblePass>& NextSighting(const app::WatchedSatellite& watched,
                                                     const core::Geodetic& observer, double nowJd) {
     static int cachedId = -1;
+    static core::Geodetic cachedObserver;
     static double cachedAtJd = 0.0;
     static std::optional<app::VisiblePass> cached;
-    const bool stale = watched.entry.noradId != cachedId ||
+    const bool moved = observer.latitude != cachedObserver.latitude ||
+                       observer.longitude != cachedObserver.longitude ||
+                       observer.altitudeKm != cachedObserver.altitudeKm;
+    const bool stale = watched.entry.noradId != cachedId || moved ||
                        nowJd - cachedAtJd > kSightingRefreshDays ||
                        (cached && cached->window.endJd < nowJd);
     if (stale) {
         cached = app::FindNextVisiblePass(watched.satellite->model, observer, nowJd,
                                           kSightingSearchDays);
         cachedId = watched.entry.noradId;
+        cachedObserver = observer;
         cachedAtJd = nowJd;
     }
     return cached;

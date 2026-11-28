@@ -23,12 +23,19 @@ struct HomeDock {
 // added here, by its exact window title: one missing from this list is never docked or snapped
 // back, so it would float free over the dashboard.
 constexpr HomeDock kHomeDocks[] = {
-    {"ISS TRACKER", Area::Left},     {"SATELLITES", Area::Left},
-    {"SYSTEM STATUS", Area::Left},   {"SIGNAL QUALITY", Area::Left},
-    {"LUNAR ALIGNMENT", Area::Left}, {"OPERATING RULES", Area::Left},
-    {"NEXT PASS", Area::Right},      {"GROUND TRACK", Area::Right},
-    {"STAR MAP", Area::Right},       {"CRT TUNING (F2)", Area::Right},
-    {"EVENT LOG", Area::Bottom},     {"INCOMING TRANSMISSION", Area::Bottom},
+    {"ISS TRACKER", Area::Left},
+    {"SATELLITES", Area::Left},
+    {"LOCATION", Area::Left},
+    {"SYSTEM STATUS", Area::Left},
+    {"SIGNAL QUALITY", Area::Left},
+    {"LUNAR ALIGNMENT", Area::Left},
+    {"OPERATING RULES", Area::Left},
+    {"NEXT PASS", Area::Right},
+    {"GROUND TRACK", Area::Right},
+    {"STAR MAP", Area::Right},
+    {"CRT TUNING (F2)", Area::Right},
+    {"EVENT LOG", Area::Bottom},
+    {"INCOMING TRANSMISSION", Area::Bottom},
     {"RELAY QUEUE", Area::Bottom},
 };
 
