@@ -15,9 +15,9 @@ void DrawCrtTuningPanel(CrtSettings& settings, bool& open, float headerHeight) {
         ImVec2(viewport->Pos.x + 20.0F, viewport->Pos.y + headerHeight + 300.0F),
         ImGuiCond_FirstUseEver);
 
-    // A developer tool, not part of the dashboard: it never docks into it.
-    constexpr ImGuiWindowFlags kFlags =
-        ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoDocking;
+    // A developer tool, docked with the right-hand panels while open (see ui::DrawDockSpace), like
+    // every other window: nothing floats free over the dashboard.
+    constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_AlwaysAutoResize;
     if (ImGui::Begin("CRT TUNING (F2)", &open, kFlags)) {
         // ImGui's own smoothed average, to check the effects below don't cost the frame rate.
         const ImGuiIO& io = ImGui::GetIO();
